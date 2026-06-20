@@ -29,43 +29,72 @@ interface SchemaJson {
   drafts: Draft[];
 }
 
+// In-memory fallback if the file system is read-only (common in Serverless environments like Vercel)
+let inMemoryDbCache: SchemaJson = {
+  batches: [],
+  messages: [],
+  classifications: [],
+  corrections: [],
+  drafts: [],
+};
+let isFsWriteDisabled = false;
+
 function initializeJsonDb(): SchemaJson {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(JSON_DB_PATH)) {
-    const initialData: SchemaJson = {
-      batches: [],
-      messages: [],
-      classifications: [],
-      corrections: [],
-      drafts: [],
-    };
-    fs.writeFileSync(JSON_DB_PATH, JSON.stringify(initialData, null, 2), 'utf-8');
-    return initialData;
+  if (isFsWriteDisabled) {
+    return inMemoryDbCache;
   }
   try {
+    if (!fs.existsSync(DATA_DIR)) {
+      try {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+      } catch (mkdirErr: any) {
+        console.warn('⚠️ Serverless or Read-Only detected. Switching database fallback to temporary in-memory caching:', mkdirErr.message);
+        isFsWriteDisabled = true;
+        return inMemoryDbCache;
+      }
+    }
+    if (!fs.existsSync(JSON_DB_PATH)) {
+      const initialData: SchemaJson = {
+        batches: [],
+        messages: [],
+        classifications: [],
+        corrections: [],
+        drafts: [],
+      };
+      try {
+        fs.writeFileSync(JSON_DB_PATH, JSON.stringify(initialData, null, 2), 'utf-8');
+      } catch (writeErr: any) {
+        console.warn('⚠️ Write permission denied for db.json. Switching database fallback to temporary in-memory caching:', writeErr.message);
+        isFsWriteDisabled = true;
+        inMemoryDbCache = initialData;
+        return inMemoryDbCache;
+      }
+      return initialData;
+    }
     const raw = fs.readFileSync(JSON_DB_PATH, 'utf-8');
     return JSON.parse(raw) as SchemaJson;
-  } catch (e) {
-    console.error('Error reading JSON DB, resetting:', e);
-    const initialData: SchemaJson = {
-      batches: [],
-      messages: [],
-      classifications: [],
-      corrections: [],
-      drafts: [],
-    };
-    fs.writeFileSync(JSON_DB_PATH, JSON.stringify(initialData, null, 2), 'utf-8');
-    return initialData;
+  } catch (e: any) {
+    console.error('⚠️ Error initializing JSON database from storage, using in-memory container cache:', e.message);
+    isFsWriteDisabled = true;
+    return inMemoryDbCache;
   }
 }
 
 function saveJsonDb(data: SchemaJson) {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (isFsWriteDisabled) {
+    inMemoryDbCache = data;
+    return;
   }
-  fs.writeFileSync(JSON_DB_PATH, JSON.stringify(data, null, 2), 'utf-8');
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(JSON_DB_PATH, JSON.stringify(data, null, 2), 'utf-8');
+  } catch (e: any) {
+    console.warn('⚠️ Failed to save JSON database to storage, holding in active memory cache:', e.message);
+    isFsWriteDisabled = true;
+    inMemoryDbCache = data;
+  }
 }
 
 // Generate basic UUID on server side if fallback is used

@@ -1,20 +1,21 @@
 import express from 'express';
-import { dbStore } from '../server/dbStore.js';
-import { parseLogisticsText } from '../server/geminiParser.js';
+import { dbStore } from '../server/dbStore';
+import { parseLogisticsText } from '../server/geminiParser';
 
 const app = express();
+const router = express.Router();
 
 // Middleware for parsing JSON and text bodies
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // API 1: Healthcheck
-app.get('/api/health', (req, res) => {
+router.get('/health', (req, res) => {
   res.json({ status: 'ok', supabaseConnected: dbStore.isSupabase() });
 });
 
 // API 2: Triage raw block
-app.post('/api/triage', async (req, res) => {
+router.post('/triage', async (req, res) => {
   const { rawText } = req.body;
   if (!rawText || typeof rawText !== 'string' || rawText.trim().length === 0) {
     res.status(400).json({ error: 'Textarea input is required and cannot be empty.' });
@@ -52,7 +53,7 @@ app.post('/api/triage', async (req, res) => {
 });
 
 // API 3: Get all historical batches
-app.get('/api/batches', async (req, res) => {
+router.get('/batches', async (req, res) => {
   try {
     const batches = await dbStore.getBatches();
     res.json(batches);
@@ -63,7 +64,7 @@ app.get('/api/batches', async (req, res) => {
 });
 
 // API 4: Get batch details
-app.get('/api/batches/:id', async (req, res) => {
+router.get('/batches/:id', async (req, res) => {
   const batchId = req.params.id;
   try {
     const result = await dbStore.getBatchDetail(batchId);
@@ -79,7 +80,7 @@ app.get('/api/batches/:id', async (req, res) => {
 });
 
 // API 5: Save operational correction
-app.post('/api/corrections', async (req, res) => {
+router.post('/corrections', async (req, res) => {
   const { messageId, correctedUrgency, correctedCategory } = req.body;
   if (!messageId) {
     res.status(400).json({ error: 'Invalid payload: messageId is required.' });
@@ -96,7 +97,7 @@ app.post('/api/corrections', async (req, res) => {
 });
 
 // API 6: Save edited draft
-app.post('/api/drafts/edit', async (req, res) => {
+router.post('/drafts/edit', async (req, res) => {
   const { draftId, editedText } = req.body;
   if (!draftId || typeof editedText !== 'string') {
     res.status(400).json({ error: 'Invalid payload: draftId and editedText are required.' });
@@ -113,7 +114,7 @@ app.post('/api/drafts/edit', async (req, res) => {
 });
 
 // API 7: Mark draft copied
-app.post('/api/drafts/copy', async (req, res) => {
+router.post('/drafts/copy', async (req, res) => {
   const { draftId } = req.body;
   if (!draftId) {
     res.status(400).json({ error: 'Invalid payload: draftId is required.' });
@@ -129,4 +130,9 @@ app.post('/api/drafts/copy', async (req, res) => {
   }
 });
 
+// Mount router on BOTH "/" and "/api" to be 100% immune to Vercel's prefix rewriting schemes
+app.use('/api', router);
+app.use('/', router);
+
 export default app;
+

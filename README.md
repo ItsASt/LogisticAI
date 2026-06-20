@@ -104,3 +104,28 @@ create index if not exists idx_drafts_message_id on drafts(message_id);
 4. **Draft Matching Dialect**: Generates custom, short operations replies addressing drivers or vendors by first name, written directly in their language style (Hinglish or English).
 5. **Real-time Override Feedback**: Allows Riya to edit generated drafts (on save/save on blur) and override urgency/category fields in real-time, instantly syncing corrections back to the data layer.
 6. **Load Sample Batch Widget**: Loads realistic simulated Indian logistics emergency scenarios inside a click so Riya can demo the pipeline immediately.
+
+---
+
+## 🚀 How to Deploy on Vercel Successfully
+
+Since Vercel is a global **serverless runtime environment**, running a long-lived Express server listening synchronously on port `3000` via `npm run start` is not supported.
+
+To solve this, we have pre-configured **Serverless compatibility handlers** inside this project:
+1. **`/api/index.ts`**: This handles and wraps all the Express backend endpoints inside a single Vercel Serverless Function.
+2. **`vercel.json`**: This informs the Vercel Router to map all `/api/*` frontend calls directly to the serverless wrapper, and map all other paths safely to index.html for React SPA routing.
+
+### Step-by-Step Vercel Deployment Instructions
+
+1. **Connect your Git Repository**: Import your cloned or exported workspace repository within Vercel.
+2. **Set Build Settings**:
+   - **Framework Preset**: Choose **Vite** (Vercel automatic detection).
+   - **Build Command**: `vite build`
+   - **Output Directory**: `dist`
+3. **Add Environment Secrets**:
+   Inside your Vercel Dashboard project settings under **Environment Variables**, configure the same keys:
+   - `GEMINI_API_KEY`: Your full Gemini API security secret.
+   - `NEXT_PUBLIC_SUPABASE_URL`: Your Supabase connection endpoint URL.
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Your Supabase primary anonymous key.
+4. **Deploy**: Click **Deploy**! Under the hood, Vercel will bundle the Vite React frontend into static assets and provision your automated Express backend endpoints in serverless seconds. Riya's Message Triage portal is fully online!
+

@@ -1,15 +1,26 @@
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 import { UrgencyType, CategoryType } from '../src/types.js';
 
-// Initialize the Google Gen AI SDK
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
+// Lazy-initialized Google Gen AI SDK client to prevent startup failures when key is missing or not yet configured
+let aiClient: GoogleGenAI | null = null;
+
+function getAiClient(): GoogleGenAI {
+  if (!aiClient) {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      throw new Error('GEMINI_API_KEY is missing or empty in environment variables. Please configure it in your Vercel/environment settings.');
     }
+    aiClient = new GoogleGenAI({
+      apiKey: apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        }
+      }
+    });
   }
-});
+  return aiClient;
+}
 
 interface ParsedMessageOutput {
   sender: string;
@@ -137,6 +148,7 @@ export async function parseLogisticsText(rawBlob: string): Promise<ParsedMessage
   const modelName = 'gemini-3.5-flash';
   
   const executeCall = async () => {
+    const ai = getAiClient();
     const response = await ai.models.generateContent({
       model: modelName,
       contents: `Parse, classify, cluster, and draft replies for this raw input: \n\n${rawBlob}`,

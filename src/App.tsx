@@ -43,7 +43,7 @@ export default function App() {
     try {
       await fetchBatches();
     } catch (e: any) {
-      setUiError('Could not sync batch feed. Please verify the backend service is listening.');
+      setUiError(`Could not sync batch feed. Please verify the backend service is listening: ${e.message}`);
     } finally {
       setIsRefreshing(false);
     }
@@ -51,7 +51,20 @@ export default function App() {
 
   const fetchBatches = async (selectFirstId: string | null = null) => {
     const res = await fetch('/api/batches');
-    if (!res.ok) throw new Error('API server failed to deliver batch queue.');
+    if (!res.ok) {
+      let errMsg = 'API server failed to deliver batch queue.';
+      try {
+        const txt = await res.text();
+        if (txt && txt.length < 250) {
+          errMsg = txt;
+        } else {
+          errMsg = `HTTP error ${res.status}: ${res.statusText}`;
+        }
+      } catch (_) {
+        errMsg = `HTTP error ${res.status}: ${res.statusText}`;
+      }
+      throw new Error(errMsg);
+    }
     const d: Batch[] = await res.json();
     setBatches(d);
 
@@ -73,8 +86,23 @@ export default function App() {
         setSelectedBatch(data.batch);
         setIncidentGroups(data.incidentGroups || []);
       } else {
-        const err = await res.json();
-        throw new Error(err.error || 'Batch not found.');
+        let errMsg = 'Batch not found.';
+        try {
+          const err = await res.json();
+          errMsg = err.error || errMsg;
+        } catch (_) {
+          try {
+            const txt = await res.text();
+            if (txt && txt.length < 250) {
+              errMsg = txt;
+            } else {
+              errMsg = `HTTP error ${res.status}: ${res.statusText}`;
+            }
+          } catch (_) {
+            errMsg = `HTTP error ${res.status}: ${res.statusText}`;
+          }
+        }
+        throw new Error(errMsg);
       }
     } catch (e: any) {
       setUiError(`Failed to fetch custom batch details: ${e.message}`);
@@ -123,8 +151,23 @@ export default function App() {
       clearInterval(interval);
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Server rejected parsing proposal.');
+        let errMsg = 'Server rejected parsing proposal.';
+        try {
+          const errorData = await response.json();
+          errMsg = errorData.error || errMsg;
+        } catch (_) {
+          try {
+            const txt = await response.text();
+            if (txt && txt.length < 250) {
+              errMsg = txt;
+            } else {
+              errMsg = `HTTP error ${response.status}: ${response.statusText}`;
+            }
+          } catch (_) {
+            errMsg = `HTTP error ${response.status}: ${response.statusText}`;
+          }
+        }
+        throw new Error(errMsg);
       }
 
       const data = await response.json();

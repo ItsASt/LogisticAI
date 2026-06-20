@@ -1,6 +1,6 @@
 import express from 'express';
-import { dbStore } from '../server/dbStore';
-import { parseLogisticsText } from '../server/geminiParser';
+import { dbStore } from '../server/dbStore.js';
+import { parseLogisticsText } from '../server/geminiParser.js';
 
 const app = express();
 const router = express.Router();

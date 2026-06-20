@@ -1,0 +1,6 @@
+{
+  "name": "Message Triage",
+  "description": "Raw logistics message parser, classification, and drafting platform using Gemini AI to identify urgent operations and drafts replies.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
